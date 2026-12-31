@@ -11,6 +11,7 @@ Usage (stdio):
     uv run python -m comp_finder.agent
 """
 
+import json
 import os
 from typing import Any
 
@@ -58,6 +59,27 @@ async def predict(features: dict[str, Any]) -> str:
         return "Model not trained. Run training first."
     except Exception as e:
         return f"Prediction error: {e}"
+
+
+@mcp.tool()
+async def find_comps(features: dict[str, Any], k: int = 5) -> str:
+    """Find historical comps for a property.
+
+    Args:
+        features: Dictionary of input features for the property.
+        k: Number of comps to return (default 5).
+
+    Returns:
+        JSON string containing the comps result.
+    """
+    endpoint = get_endpoint()
+    try:
+        result = endpoint.find_comps(features, k=k)
+        return json.dumps({"comps": result, "status": "ok"})
+    except ValueError as e:
+        return f"Invalid input: {e}"
+    except Exception as e:
+        return f"Comps error: {e}"
 
 
 @mcp.tool()

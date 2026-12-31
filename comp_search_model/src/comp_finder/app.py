@@ -16,6 +16,7 @@ from typing import Any
 
 from geronimo.config.loader import load_config
 from comp_finder.sdk.endpoint import CompFinderEndpoint
+from comp_finder.sdk.model import DEFAULT_K
 from comp_finder.monitoring.middleware import MonitoringMiddleware
 from comp_finder.monitoring.metrics import MetricsCollector
 
@@ -125,6 +126,18 @@ class PredictResponse(BaseModel):
     prediction: Any
 
 
+class CompsRequest(BaseModel):
+    """Comps request schema."""
+    features: dict[str, Any]
+    k: int | None = None
+
+
+class CompsResponse(BaseModel):
+    """Comps response schema."""
+    comps: list[dict[str, Any]]
+    status: str = "ok"
+
+
 # =============================================================================
 # Endpoints
 # =============================================================================
@@ -166,6 +179,27 @@ def predict(request: PredictRequest):
         return PredictResponse(prediction=result)
     except NotImplementedError as e:
         raise HTTPException(status_code=501, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/comps", response_model=CompsResponse)
+def comps(request: CompsRequest):
+    """Find historical comps for a property.
+
+    Accepts the same raw property features dict as /predict, plus an
+    optional k (default 5).  Latency and errors are automatically tracked
+    by MonitoringMiddleware.
+    """
+    try:
+        endpoint = get_endpoint()
+        results = endpoint.find_comps(
+            request.features,
+            k=request.k if request.k is not None else DEFAULT_K,
+        )
+        return CompsResponse(comps=results)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
